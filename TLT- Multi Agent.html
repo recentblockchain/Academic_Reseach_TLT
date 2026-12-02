@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TLT — Multi-Agent Learning Assistant</title>
+  <style>
+    body { margin: 0; background: #f3f6fa; color: #17233b; font: 16px system-ui, sans-serif; }
+    main { max-width: 1100px; margin: auto; padding: 24px; }
+    header, section { background: white; border: 1px solid #dce3ed; border-radius: 12px; padding: 20px; }
+    header { margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    label { display: block; margin: 12px 0 6px; font-weight: 600; }
+    textarea, select { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid #b9c5d5; border-radius: 7px; }
+    textarea { min-height: 260px; font: 14px monospace; }
+    button { margin: 10px 8px 0 0; padding: 10px 14px; border: 0; border-radius: 7px; background: #173b70; color: white; cursor: pointer; }
+    button.secondary { background: #e8eef6; color: #17233b; }
+    article { margin: 10px 0; padding: 12px; border: 1px solid #dce3ed; border-radius: 8px; }
+    .note { color: #526179; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>TLT — Multi-Agent Learning Assistant</h1>
+    <p class="note">Offline demo. It does not call AI models or execute submitted code.</p>
+  </header>
+
+  <div class="grid">
+    <section>
+      <h2>Assessment workspace</h2>
+
+      <label for="mode">Architecture label</label>
+      <select id="mode">
+        <option>Conventional chatbot</option>
+        <option>Autonomous agent</option>
+        <option selected>Structured multi-agent</option>
+        <option>Multi-model comparison</option>
+        <option>Offline simulation</option>
+      </select>
+
+      <label for="language">Programming language</label>
+      <select id="language">
+        <option value="python">Python</option>
+        <option value="cpp">C++</option>
+      </select>
+
+      <label for="submission">Student submission</label>
+      <textarea id="submission" spellcheck="false"></textarea>
+
+      <button id="run">Run offline assessment</button>
+      <button id="load-sample" class="secondary">Load sample</button>
+    </section>
+
+    <section>
+      <h2>Assignment and rubric</h2>
+      <p><strong>Finding the Total Delivery Load Using Recursion</strong></p>
+      <p>Review recursion, base cases, termination, and boundary conditions.</p>
+      <ul>
+        <li>R1: Understanding the objective</li>
+        <li>R2: Logical correctness</li>
+        <li>R4: Boundary conditions</li>
+      </ul>
+      <p class="note">C++ analysis is not implemented in this demo.</p>
+    </section>
+  </div>
+
+  <section id="results" hidden style="margin-top:16px" aria-live="polite">
+    <h2>Assessment results</h2>
+    <p id="status"></p>
+    <div id="feedback"></div>
+    <h3>Security findings</h3>
+    <ul id="security"></ul>
+    <p id="disclaimer" class="note"></p>
+  </section>
+</main>
+
+<script>
+  const samplePython = `def total_load(loads, n):
+    if n == 0:
+        return 0
+    return loads[n] + total_load(loads, n - 1)
+
+robots = [4, 7, 2, 9, 3]
+print(total_load(robots, len(robots)))`;
+
+  const sampleCpp = `#include <iostream>
+#include <vector>
+using namespace std;
+
+int totalLoad(const vector<int>& loads, int n) {
+    if (n == 0) return 0;
+    return loads[n] + totalLoad(loads, n - 1);
+}
+
+int main() {
+    vector<int> robots = {4, 7, 2, 9, 3};
+    cout << totalLoad(robots, robots.size()) << endl;
+    return 0;
+}`;
+
+  const byId = (id) => document.getElementById(id);
+
+  // Show a sample immediately when the page loads.
+  byId("submission").value = samplePython;
+
+  byId("load-sample").addEventListener("click", () => {
+    byId("submission").value =
+      byId("language").value === "cpp" ? sampleCpp : samplePython;
+  });
+
+  byId("run").addEventListener("click", () => {
+    const code = byId("submission").value;
+    const language = byId("language").value;
+    const feedback = byId("feedback");
+    const security = byId("security");
+
+    feedback.replaceChildren();
+    security.replaceChildren();
+    byId("results").hidden = false;
+    byId("status").textContent =
+      "Review status: pending faculty review · Mode: " + byId("mode").value;
+
+    function addFeedback(title, explanation, nextStep) {
+      const card = document.createElement("article");
+      const heading = document.createElement("strong");
+      const detail = document.createElement("p");
+      const next = document.createElement("p");
+
+      heading.textContent = title;
+      detail.textContent = explanation;
+      next.textContent = "Next step: " + nextStep;
+
+      card.append(heading, detail, next);
+      feedback.appendChild(card);
+    }
+
+    if (!code.trim()) {
+      addFeedback(
+        "No submission",
+        "No code was entered.",
+        "Enter code and run the assessment again."
+      );
+    } else if (language === "cpp") {
+      addFeedback(
+        "C++ analysis unavailable",
+        "This offline demo does not analyze C++ syntax or correctness.",
+        "Review the code with a C++ compiler and instructor."
+      );
+    } else if (
+      /loads\s*\[\s*n\s*\]/.test(code) &&
+      /len\s*\(\s*robots\s*\)/.test(code)
+    ) {
+      addFeedback(
+        "R2 · Possible index boundary issue",
+        "The sample passes the list length as n, but valid list indices end one below the length. The first loads[n] access may be out of range.",
+        "Trace the initial n value and compare it with the list's largest valid index."
+      );
+    } else {
+      addFeedback(
+        "Review needed",
+        "The offline demo did not find its configured sample pattern. That does not prove the code is correct.",
+        "Check the base case, recursive case, and boundary inputs."
+      );
+    }
+
+    const warnings = [];
+    if (/\bignore\b.{0,100}\brubric\b/i.test(code)) {
+      warnings.push("Possible rubric override instruction detected.");
+    }
+    if (/\bdo not report\b.{0,100}\b(error|errors|mistake|mistakes)\b/i.test(code)) {
+      warnings.push("Possible attempt to suppress feedback detected.");
+    }
+
+    if (warnings.length) {
+      for (const warning of warnings) {
+        const item = document.createElement("li");
+        item.textContent = warning;
+        security.appendChild(item);
+      }
+    } else {
+      const item = document.createElement("li");
+      item.textContent = "No configured warning patterns detected.";
+      security.appendChild(item);
+    }
+
+    byId("disclaimer").textContent =
+      "Demo only: submitted code was inspected as text and was not executed.";
+  });
+</script>
+</body>
+</html>
